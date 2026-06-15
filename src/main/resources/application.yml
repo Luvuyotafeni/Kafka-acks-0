@@ -1,0 +1,47 @@
+# ╔══════════════════════════════════════════════════════════════════╗
+# ║  PRODUCER C — acks=0, idempotence=false                         ║
+# ║  FIRE AND FORGET — GUARANTEED DATA LOSS UNDER ANY FAILURE        ║
+# ║                                                                  ║
+# ║  The producer sends and immediately moves on. It never waits     ║
+# ║  for ANY acknowledgement from the broker. There is no way to     ║
+# ║  know if the message arrived, was dropped, or was never          ║
+# ║  received at all.                                                ║
+# ║                                                                  ║
+# ║  Expected behaviour:                                             ║
+# ║   ❌  Silent data loss — producer reports SUCCESS for lost msgs   ║
+# ║   ❌  No retries possible (nothing to retry — no response)        ║
+# ║   ❌  No duplicate protection                                     ║
+# ║   ✅  Maximum throughput — zero wait time per message             ║
+# ║   ✅  Lowest latency — callback fires immediately                 ║
+# ╚══════════════════════════════════════════════════════════════════╝
+spring:
+  application:
+    name: producer-acks-zero
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      acks: "0"                    # No ack — fire and forget completely
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        enable.idempotence: false  # Cannot use idempotence with acks=0
+        retries: 0                 # Nothing to retry — we never know if it failed
+        delivery.timeout.ms: 30000
+        retry.backoff.ms: 0
+        max.in.flight.requests.per.connection: 5
+        linger.ms: 0              # Send immediately — don't wait to fill a batch
+        batch.size: 16384
+        compression.type: none    # No compression — raw speed is the only goal
+
+server:
+  port: 8083
+
+topic:
+  payment-initiated: payment-initiated
+  dlt: payment-initiated.dlt
+
+app:
+  producer-name: "PRODUCER-C (acks=0, fire-and-forget)"
+  acks: "0"
+  idempotence: false
+  risk-level: "DANGEROUS"
